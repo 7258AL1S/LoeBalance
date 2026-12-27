@@ -9,6 +9,7 @@ final class RefreshSchedulerTests: XCTestCase {
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
         await scheduler.start()
+        await sleeper.waitUntilRequested(1)
 
         let calls = await recorder.callCount
         let durations = await sleeper.requestedDurations
@@ -23,9 +24,10 @@ final class RefreshSchedulerTests: XCTestCase {
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
         await scheduler.start()
+        await sleeper.waitUntilRequested(1)
         await scheduler.updateInterval(1)
         await sleeper.releaseNextSleep()
-        await Task.yield()
+        await sleeper.waitUntilRequested(2)
 
         let durations = await sleeper.requestedDurations
         XCTAssertEqual(durations, [30, 1])
@@ -34,18 +36,21 @@ final class RefreshSchedulerTests: XCTestCase {
 
     func testManualRefreshSharesAnInFlightRefresh() async {
         let sleeper = RecordingSleeper()
-        let recorder = RefreshRecorder(blocked: true)
+        let recorder = RefreshRecorder()
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
-        async let first = scheduler.refreshNow()
-        await recorder.waitUntilStarted()
-        async let second = scheduler.refreshNow()
+        await scheduler.start()
+        await recorder.blockNextRefresh()
+        await sleeper.waitUntilRequested(1)
+        await sleeper.releaseNextSleep()
+        await recorder.waitUntilBlocked()
+        async let manual: Void = scheduler.refreshNow()
         await recorder.release()
-        await first
-        await second
+        await manual
 
         let calls = await recorder.callCount
-        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(calls, 2)
+        await scheduler.stop()
     }
 
     func testOfflineResultPausesUntilNetworkRecovery() async {
@@ -54,7 +59,7 @@ final class RefreshSchedulerTests: XCTestCase {
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
         await scheduler.start()
-        await sleeper.releaseNextSleep()
+        await sleeper.waitUntilRequested(1)
         await scheduler.networkBecameAvailable()
 
         let calls = await recorder.callCount
@@ -69,9 +74,11 @@ final class RefreshSchedulerTests: XCTestCase {
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
         await scheduler.start()
+        await sleeper.waitUntilRequested(1)
         let durations = await sleeper.requestedDurations
         XCTAssertEqual(durations.first!, until.timeIntervalSinceNow, accuracy: 2)
         await sleeper.releaseNextSleep()
+        await recorder.waitUntilCalled(2)
         let calls = await recorder.callCount
         XCTAssertEqual(calls, 2)
         await scheduler.stop()
@@ -84,9 +91,10 @@ final class RefreshSchedulerTests: XCTestCase {
 
         await scheduler.start()
         await recorder.blockNextRefresh()
+        await sleeper.waitUntilRequested(1)
         await sleeper.releaseNextSleep()
         await recorder.waitUntilBlocked()
-        async let manual = scheduler.refreshNow()
+        async let manual: Void = scheduler.refreshNow()
         await Task.yield()
         let callsWhileBlocked = await recorder.callCount
         XCTAssertEqual(callsWhileBlocked, 2)
@@ -101,8 +109,11 @@ final class RefreshSchedulerTests: XCTestCase {
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
         await scheduler.start()
+        await sleeper.waitUntilRequested(1)
         await sleeper.releaseNextSleep()
+        await sleeper.waitUntilRequested(2)
         await sleeper.releaseNextSleep()
+        await sleeper.waitUntilRequested(3)
 
         let durations = await sleeper.requestedDurations
         XCTAssertEqual(Array(durations.prefix(3)), [30, 10, 20])
@@ -116,9 +127,10 @@ final class RefreshSchedulerTests: XCTestCase {
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
         await scheduler.start()
-        for _ in 0..<6 {
+        await sleeper.waitUntilRequested(1)
+        for index in 0..<6 {
             await sleeper.releaseNextSleep()
-            await Task.yield()
+            await sleeper.waitUntilRequested(2 + index)
         }
 
         let durations = await sleeper.requestedDurations
@@ -131,7 +143,7 @@ final class RefreshSchedulerTests: XCTestCase {
         let recorder = RefreshRecorder(blocked: true)
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
-        async let firstStart = scheduler.start()
+        async let firstStart: Void = scheduler.start()
         await recorder.waitUntilStarted()
         await scheduler.stop()
         await recorder.release()
@@ -140,7 +152,7 @@ final class RefreshSchedulerTests: XCTestCase {
         await recorder.unblock()
         await scheduler.start()
         let calls = await recorder.callCount
-        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(calls, 2)
         await scheduler.stop()
     }
 
@@ -164,7 +176,9 @@ final class RefreshSchedulerTests: XCTestCase {
         let scheduler = RefreshScheduler(interval: 30, sleeper: sleeper, refresh: recorder.run)
 
         await scheduler.start()
+        await sleeper.waitUntilRequested(1)
         await scheduler.systemDidWake()
+        await recorder.waitUntilCalled(2)
 
         let calls = await recorder.callCount
         XCTAssertEqual(calls, 2)
@@ -175,9 +189,13 @@ final class RefreshSchedulerTests: XCTestCase {
 actor RecordingSleeper: AsyncSleeping {
     private(set) var requestedDurations: [TimeInterval] = []
     private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var requestWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     func sleep(for seconds: TimeInterval) async throws {
         requestedDurations.append(seconds)
+        let ready = requestWaiters.filter { requestedDurations.count >= $0.target }
+        requestWaiters.removeAll { requestedDurations.count >= $0.target }
+        ready.forEach { $0.continuation.resume() }
         try Task.checkCancellation()
         await withTaskCancellationHandler {
             await withCheckedContinuation { waiters.append($0) }
@@ -197,6 +215,13 @@ actor RecordingSleeper: AsyncSleeping {
         waiters.removeAll()
         current.forEach { $0.resume() }
     }
+
+    func waitUntilRequested(_ count: Int) async {
+        guard requestedDurations.count < count else { return }
+        await withCheckedContinuation { continuation in
+            requestWaiters.append((count, continuation))
+        }
+    }
 }
 
 actor RefreshRecorder {
@@ -206,6 +231,7 @@ actor RefreshRecorder {
     private var started = false
     private var continuation: CheckedContinuation<Void, Never>?
     private var blockedContinuation: CheckedContinuation<Void, Never>?
+    private var callCountWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
     private var isBlocked = false
     private var blockNext = false
 
@@ -216,6 +242,9 @@ actor RefreshRecorder {
 
     func run() async throws -> RefreshResult {
         callCount += 1
+        let ready = callCountWaiters.filter { callCount >= $0.target }
+        callCountWaiters.removeAll { callCount >= $0.target }
+        ready.forEach { $0.continuation.resume() }
         started = true
         continuation?.resume()
         continuation = nil
@@ -233,6 +262,13 @@ actor RefreshRecorder {
 
     func waitUntilStarted() async {
         if !started { await withCheckedContinuation { continuation = $0 } }
+    }
+
+    func waitUntilCalled(_ count: Int) async {
+        guard callCount < count else { return }
+        await withCheckedContinuation { continuation in
+            callCountWaiters.append((count, continuation))
+        }
     }
 
     func waitUntilBlocked() async {

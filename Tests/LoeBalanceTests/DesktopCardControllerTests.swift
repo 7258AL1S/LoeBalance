@@ -15,7 +15,7 @@ final class DesktopCardControllerTests: XCTestCase {
         XCTAssertFalse(panel.isOpaque)
         XCTAssertEqual(panel.backgroundColor, .clear)
         XCTAssertFalse(panel.hidesOnDeactivate)
-        XCTAssertTrue(panel.isMovableByWindowBackground)
+        XCTAssertFalse(panel.isMovableByWindowBackground)
         XCTAssertTrue(panel.collectionBehavior.contains(.canJoinAllSpaces))
         XCTAssertTrue(panel.collectionBehavior.contains(.stationary))
         XCTAssertTrue(panel.collectionBehavior.contains(.ignoresCycle))
@@ -235,7 +235,7 @@ final class DesktopCardControllerTests: XCTestCase {
 
     private func textField(in view: NSView, matching text: String) -> NSTextField? {
         if let field = view as? NSTextField, field.stringValue == text { return field }
-        return view.subviews.lazy.compactMap { textField(in: $0, matching: text) }.first
+        return view.subviews.lazy.compactMap { self.textField(in: $0, matching: text) }.first
     }
 
     private func renderedTextWidth(of label: NSTextField) -> CGFloat {

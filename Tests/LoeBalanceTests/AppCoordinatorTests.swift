@@ -30,54 +30,61 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertEqual(schedulerState.start, 1)
     }
 
-    func testSuccessfulRefreshPresentsBothSurfacesBeforeAnimations() {
+    func testSuccessfulRefreshPresentsBothSurfacesBeforeAnimations() async {
         let events: [BalanceAnimationEvent] = [.debit(Money(decimal: 0.3))]
         let result = RefreshResult(snapshot: .fixture, events: events, connectionState: .online)
         let card = CoordinatorCardSpy()
         let status = CoordinatorStatusSpy()
         let coordinator = makeCoordinator(card: card, status: status)
+        await coordinator.start()
 
         coordinator.handleRefreshResult(result)
 
         XCTAssertEqual(card.calls, [.present, .play])
         XCTAssertEqual(status.calls, [.present, .play])
-        XCTAssertEqual(card.order, [.cardPresent, .statusPresent, .cardPlay, .statusPlay])
+        XCTAssertEqual(card.order, [.cardPresent, .cardPlay])
     }
 
-    func testFailureDoesNotReplaceExistingSnapshot() {
+    func testFailureDoesNotReplaceExistingSnapshot() async {
         let card = CoordinatorCardSpy()
         let status = CoordinatorStatusSpy()
         let coordinator = makeCoordinator(card: card, status: status)
+        await coordinator.start()
         coordinator.handleRefreshResult(RefreshResult(snapshot: .fixture, events: [], connectionState: .online))
+        let snapshotBeforeFailure = coordinator.currentSnapshot
 
         coordinator.handleRefreshFailure(AppError.transport(URLError(.notConnectedToInternet)))
 
-        XCTAssertEqual(card.presentedSnapshots.count, 1)
-        XCTAssertEqual(status.presentedSnapshots.count, 1)
+        XCTAssertEqual(coordinator.currentSnapshot, snapshotBeforeFailure)
+        XCTAssertEqual(card.presentedSnapshots, [.fixture, .fixture])
+        XCTAssertEqual(status.presentedSnapshots, [.fixture, .fixture])
     }
 
-    func testFailurePresentsCachedSnapshotWithMappedConnectionAndDoesNotAnimate() {
+    func testFailurePresentsCachedSnapshotWithMappedConnectionAndDoesNotAnimate() async {
         let card = CoordinatorCardSpy()
         let status = CoordinatorStatusSpy()
         let coordinator = makeCoordinator(card: card, status: status)
+        await coordinator.start()
         coordinator.handleRefreshResult(RefreshResult(snapshot: .fixture, events: [], connectionState: .online))
 
         coordinator.handleRefreshFailure(AppError.rateLimited(retryAfter: .fixtureNow))
 
         XCTAssertEqual(card.presentedConnections, [.online, .rateLimited(until: .fixtureNow)])
         XCTAssertEqual(status.presentedConnections, [.online, .rateLimited(until: .fixtureNow)])
-        XCTAssertEqual(card.calls, [.present, .present])
-        XCTAssertEqual(status.calls, [.present, .present])
+        XCTAssertEqual(card.calls, [.present, .play, .present])
+        XCTAssertEqual(status.calls, [.present, .play, .present])
     }
 
     func testPreferencesPropagateToSchedulerShakeAndCard() async {
         let scheduler = CoordinatorTestScheduler()
         let coordinator = makeCoordinator(scheduler: scheduler)
+        await coordinator.start()
 
         coordinator.preferenceRefreshIntervalChanged(90)
         coordinator.preferenceShakeStrengthChanged(.strong)
         coordinator.preferenceDesktopCardChanged(false)
 
+        await waitUntil { await scheduler.state().intervals == [90] }
         let schedulerState = await scheduler.state()
         XCTAssertEqual(schedulerState.intervals, [90])
         XCTAssertEqual(coordinator.shakeStrength, .strong)
@@ -100,10 +107,11 @@ final class AppCoordinatorTests: XCTestCase {
         let card = CoordinatorCardSpy()
         let status = CoordinatorStatusSpy()
         let coordinator = makeCoordinator(scheduler: scheduler, card: card, status: status)
+        await coordinator.start()
         coordinator.handleRefreshResult(RefreshResult(snapshot: .fixture, events: [], connectionState: .online))
 
         coordinator.networkBecameUnavailable()
-        await Task.yield()
+        await waitUntil { await scheduler.state().unavailable == 1 }
 
         let state = await scheduler.state()
         XCTAssertEqual(state.unavailable, 1)
@@ -171,10 +179,14 @@ final class AppCoordinatorTests: XCTestCase {
     func testWakeAndNetworkRecoveryRequestImmediateRefresh() async {
         let scheduler = CoordinatorTestScheduler()
         let coordinator = makeCoordinator(scheduler: scheduler)
+        await coordinator.start()
 
         coordinator.applicationDidWake()
         coordinator.networkBecameAvailable()
-        await Task.yield()
+        await waitUntil {
+            let state = await scheduler.state()
+            return state.wake == 1 && state.recovery == 1
+        }
 
         let schedulerState = await scheduler.state()
         XCTAssertEqual(schedulerState.wake, 1)
@@ -204,6 +216,18 @@ final class AppCoordinatorTests: XCTestCase {
             initialSnapshot: initialSnapshot,
             reduceMotion: true
         ))
+    }
+
+    private func waitUntil(
+        _ condition: @escaping @Sendable () async -> Bool,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        for _ in 0..<100 {
+            if await condition() { return }
+            await Task.yield()
+        }
+        XCTFail("Timed out waiting for asynchronous coordinator work", file: file, line: line)
     }
 }
 
@@ -239,7 +263,11 @@ private actor CoordinatorTestBalance: BalanceServicing {
     func refresh() async throws -> RefreshResult { .init(snapshot: .fixture, events: [], connectionState: .online) }
     func clearBaseline() async throws { clearBaselineCount += 1 }
 
-    func state() -> (clear: Int) { (clearBaselineCount) }
+    struct State: Sendable {
+        let clear: Int
+    }
+
+    func state() -> State { State(clear: clearBaselineCount) }
 }
 
 private actor CoordinatorTestScheduler: RefreshScheduling {

@@ -110,7 +110,12 @@ final class BalanceServiceTests: XCTestCase {
         let api = ServiceTestAPI(userError: .invalidResponse)
         let service = try await makeService(api: api, store: store)
 
-        XCTAssertThrowsError(try await service.refresh())
+        do {
+            _ = try await service.refresh()
+            XCTFail("Expected refresh to fail")
+        } catch {
+            XCTAssertEqual(error as? AppError, .invalidResponse)
+        }
         XCTAssertEqual(store.saveCount, 0)
     }
 

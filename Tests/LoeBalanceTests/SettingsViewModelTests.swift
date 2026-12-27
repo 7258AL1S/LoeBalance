@@ -343,6 +343,11 @@ private final class SettingsCredentialStore: CredentialStoreProtocol, @unchecked
 private final class SettingsPreferencesStore: PreferencesStoreProtocol {
     private var preferences: AppPreferences?
     var saveError: SaveFailure?
+
+    init(preferences: AppPreferences? = nil) {
+        self.preferences = preferences
+    }
+
     func load() throws -> AppPreferences? { preferences }
     func save(_ preferences: AppPreferences) throws {
         if let saveError { throw saveError }

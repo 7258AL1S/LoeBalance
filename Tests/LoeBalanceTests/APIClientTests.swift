@@ -206,8 +206,16 @@ final class APIClientTests: XCTestCase {
             throw URLError(.notConnectedToInternet)
         }
 
-        await assertError(.transport(URLError(.notConnectedToInternet))) {
-            try await self.makeClient().fetchCurrentUser(accessToken: "access-token")
+        do {
+            _ = try await makeClient().fetchCurrentUser(accessToken: "access-token")
+            XCTFail("Expected transport error")
+        } catch let error as AppError {
+            guard case .transport(let urlError) = error else {
+                return XCTFail("Expected transport error, got \(error)")
+            }
+            XCTAssertEqual(urlError.code, .notConnectedToInternet)
+        } catch {
+            XCTFail("Expected AppError, got \(error)")
         }
     }
 

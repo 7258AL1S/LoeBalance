@@ -107,7 +107,13 @@ actor RefreshScheduler: RefreshScheduling {
                 do { try await sleeper.sleep(for: interval) } catch { return }
                 continue
             }
-            await performRefresh(epoch: loopEpoch, delay: nextDelay())
+            do {
+                try await sleeper.sleep(for: nextDelay())
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, started, epoch == loopEpoch else { return }
+            await performRefresh(epoch: loopEpoch, delay: 0)
         }
     }
 

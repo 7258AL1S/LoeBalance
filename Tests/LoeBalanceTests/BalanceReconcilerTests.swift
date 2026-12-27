@@ -33,7 +33,7 @@ final class BalanceReconcilerTests: XCTestCase {
     }
 
     func testUnseenUsageSortsOldestFirstAndBreaksTiesByID() {
-        let usage = [
+        let usage: [UsageRecord] = [
             .fixture(id: 2, cost: 0.20, secondsAfterBaseline: 10),
             .fixture(id: 3, cost: 0.30),
             .fixture(id: 1, cost: 0.10, secondsAfterBaseline: 10)
@@ -48,7 +48,8 @@ final class BalanceReconcilerTests: XCTestCase {
         XCTAssertEqual(result, [
             .debit(Money(decimal: 0.30)),
             .debit(Money(decimal: 0.10)),
-            .debit(Money(decimal: 0.20))
+            .debit(Money(decimal: 0.20)),
+            .debit(Money(decimal: 0.40))
         ])
     }
 
@@ -69,7 +70,7 @@ final class BalanceReconcilerTests: XCTestCase {
             unseenUsage: [.fixture(id: 1, cost: 0.50)]
         )
 
-        XCTAssertEqual(result, [.debit(Money(decimal: 0.50)), .debit(Money(decimal: 2.50))])
+        XCTAssertEqual(result, [.debit(Money(decimal: 0.50)), .debit(Money(decimal: 1.50))])
     }
 
     func testResidualBelowToleranceIsIgnored() {

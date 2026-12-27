@@ -19,7 +19,7 @@ final class DamageAnimationPlannerTests: XCTestCase {
     }
 
     func testDesktopRangesAndRandomSourceAreDeterministic() {
-        let values = [0.0, 1.0, 0.5, 1.0, 0.0, 1.0]
+        let values: [CGFloat] = [0.0, 1.0, 0.5, 1.0, 0.0, 1.0]
         let first = DamageAnimationPlanner(random: SequenceRandom(values: values)).plan(
             events: [.debit(.cents(3))],
             surface: .desktop,
