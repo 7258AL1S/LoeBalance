@@ -20,10 +20,10 @@ stop_existing() {
 }
 
 build_bundle() {
-  stop_existing
   swift build
   BUILD_BINARY="$(swift build --show-bin-path)/$APP_NAME"
 
+  stop_existing
   rm -rf "$APP_BUNDLE"
   mkdir -p "$APP_MACOS" "$APP_RESOURCES"
   cp "$BUILD_BINARY" "$APP_BINARY"
@@ -44,6 +44,10 @@ build_bundle() {
   <string>$APP_NAME</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.4.0</string>
+  <key>CFBundleVersion</key>
+  <string>0.4.0</string>
   <key>LSMinimumSystemVersion</key>
   <string>$MIN_SYSTEM_VERSION</string>
   <key>LSUIElement</key>
@@ -54,7 +58,9 @@ build_bundle() {
 </plist>
 PLIST
 
-  codesign --force --deep --sign - "$APP_BUNDLE"
+  bash "$ROOT_DIR/script/embed_widget.sh" "$APP_BUNDLE" "$(uname -m)" 0.4.0
+  codesign --force --sign - "$APP_BUNDLE"
+  codesign --verify --deep --strict "$APP_BUNDLE"
 }
 
 launch_app() {

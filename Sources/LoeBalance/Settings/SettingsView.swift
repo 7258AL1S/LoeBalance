@@ -94,10 +94,17 @@ struct SettingsView: View {
                 }
             }
 
-            Toggle("Show Desktop Card", isOn: Binding(
+            Toggle("显示经典桌面卡片", isOn: Binding(
                 get: { viewModel.showsDesktopCard },
                 set: { viewModel.setShowsDesktopCard($0) }
             ))
+
+            if #available(macOS 14, *) {
+                Text("使用系统小组件时，可关闭经典卡片。右键桌面，选择“编辑小组件”，搜索 LoeBalance。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             Toggle("Launch at Login", isOn: Binding(
                 get: { viewModel.launchAtLogin },
@@ -124,6 +131,6 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .padding(14)
-        .frame(width: 390, height: 430)
+        .frame(width: 390, height: 500)
     }
 }

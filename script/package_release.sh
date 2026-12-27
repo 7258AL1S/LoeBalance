@@ -65,7 +65,8 @@ package_architecture() {
   cp "$binary" "$app_macos/$APP_NAME"
   chmod +x "$app_macos/$APP_NAME"
   write_info_plist "$app_contents/Info.plist"
-  codesign --force --deep --sign - "$staging_path"
+  bash "$ROOT_DIR/script/embed_widget.sh" "$staging_path" "$architecture" "$VERSION"
+  codesign --force --sign - "$staging_path"
 
   temporary_directory="$(mktemp -d "${TMPDIR:-/tmp}/$APP_NAME-$architecture.XXXXXX")"
   temporary_archive="$temporary_directory/archive.zip"

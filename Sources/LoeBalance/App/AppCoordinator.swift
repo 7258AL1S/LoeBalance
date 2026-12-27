@@ -104,6 +104,7 @@ final class AppCoordinator {
         let initialPreferences: AppPreferences
         let initialSnapshot: BalanceSnapshot?
         let reduceMotion: Bool
+        var widget: WidgetPublisher? = nil
     }
 
     private let authentication: any CoordinatorAuthenticating
@@ -115,7 +116,8 @@ final class AppCoordinator {
     private let settingsWindow: any SettingsWindowPresenting
     private let openLoginAction: @MainActor () -> Void
     private let reduceMotion: Bool
-    private let initialSnapshot: BalanceSnapshot?
+    private var initialSnapshot: BalanceSnapshot?
+    private let widget: WidgetPublisher?
 
     private(set) var shakeStrength: ShakeStrength
     private(set) var showsDesktopCard: Bool
@@ -125,6 +127,7 @@ final class AppCoordinator {
     private var started = false
 
     init(dependencies: Dependencies) {
+        widget = dependencies.widget
         authentication = dependencies.authentication
         balanceService = dependencies.balanceService
         scheduler = dependencies.scheduler
@@ -212,7 +215,8 @@ final class AppCoordinator {
             openLogin: { loginWindow.present() },
             initialPreferences: preferences,
             initialSnapshot: initialSnapshot,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            widget: WidgetPublisher()
         ))
         bridge.coordinator = self
     }
@@ -233,6 +237,7 @@ final class AppCoordinator {
         }
 
         guard isAuthenticated else {
+            widget?.clear()
             desktopCard.setVisible(false)
             openLoginAction()
             networkMonitor.start()
@@ -247,6 +252,7 @@ final class AppCoordinator {
     func handleRefreshResult(_ result: RefreshResult) {
         guard isAuthenticated else { return }
         currentSnapshot = result.snapshot
+        widget?.publish(result.snapshot, connection: result.connectionState, shake: shakeStrength)
         desktopCard.present(snapshot: result.snapshot, connection: result.connectionState)
         statusBar.present(
             snapshot: result.snapshot,
@@ -304,6 +310,8 @@ final class AppCoordinator {
         isAuthenticated = false
         started = false
         currentSnapshot = nil
+        initialSnapshot = nil
+        widget?.clear()
         desktopCard.setVisible(false)
         await scheduler.stop()
         networkMonitor.stop()
@@ -350,7 +358,10 @@ final class AppCoordinator {
     }
 
     private func presentCachedSnapshot(connection: ConnectionState) {
+        guard isAuthenticated else { return }
+        if connection == .loginRequired { widget?.clear() }
         guard let snapshot = currentSnapshot ?? initialSnapshot else { return }
+        if connection != .loginRequired { widget?.publish(snapshot, connection: connection, shake: shakeStrength) }
         desktopCard.present(snapshot: snapshot, connection: connection)
         statusBar.present(snapshot: snapshot, connection: connection, showsDesktopCard: showsDesktopCard)
     }
