@@ -34,20 +34,20 @@ struct BalanceWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 5) {
-                Image(systemName: "wallet.bifold.fill").foregroundStyle(.mint).widgetAccentable()
-                Text("LoeBalance").fontWeight(.semibold)
-                Spacer()
-                if let display {
-                    if !display.status.isEmpty { Text(display.status).foregroundStyle(.orange) }
-                    Text(display.updated, style: .time).monospacedDigit().foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Text("Sub2API余额")
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer(minLength: 0)
+                if let display, !display.status.isEmpty {
+                    Text(display.status)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-            }.font(.system(size: 13))
-            Spacer(minLength: 2)
+            }
             if let display {
                 let travel = reduceMotion ? 0 : display.shake
                 Text(display.balance)
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .font(.system(size: 40, weight: .semibold, design: .rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                     .id(display.balance)
                     .transition(travel == 0 ? .identity : .asymmetric(
@@ -56,15 +56,15 @@ struct BalanceWidgetView: View {
                     ))
                     .animation(travel == 0 ? nil : .spring(response: 0.18, dampingFraction: 0.38), value: display.balance)
                     .privacySensitive()
-                Spacer(minLength: 4)
-                Divider()
-                Spacer(minLength: 4)
-                HStack(spacing: 10) {
+                    .padding(.top, 4)
+                Spacer(minLength: 8)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     metric("今日花费", display.today)
                     metric("本月花费", display.month)
                     metric("今日请求", display.requests)
                 }
             } else {
+                Spacer()
                 Text("打开 LoeBalance 并登录").font(.headline)
                 Spacer()
             }
@@ -73,9 +73,9 @@ struct BalanceWidgetView: View {
     }
 
     private func metric(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 16, weight: .semibold, design: .rounded))
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            Text(value).font(.system(size: 17, weight: .semibold, design: .rounded))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55).privacySensitive()
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
