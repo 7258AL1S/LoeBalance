@@ -3,6 +3,48 @@ import XCTest
 @testable import LoeBalance
 
 final class BalanceServiceTests: XCTestCase {
+    func testMonthIncludesTodayAndCachesEarlierDays() async throws {
+        let api = ServiceTestAPI()
+        let service = try await makeService(api: api, store: TestSnapshotStore())
+        for _ in 0..<2 {
+            let result = try await service.refresh()
+            XCTAssertEqual(result.snapshot.monthSpend, Money(decimal: 13))
+        }
+        let queries = await api.spendQueries
+        XCTAssertEqual(queries.count, 1)
+    }
+
+    func testMonthRolloverSkipsHistoryOnFirstAndResetsDateRange() async throws {
+        func noon(_ month: Int, _ day: Int) -> Date {
+            Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: month, day: day, hour: 12))!
+        }
+        let date = LockedBox(noon(2, 28))
+        let api = ServiceTestAPI()
+        let service = try await makeService(api: api, store: TestSnapshotStore(), now: { date.value })
+        _ = try await service.refresh()
+        date.set(noon(3, 1))
+        let first = try await service.refresh()
+        XCTAssertEqual(first.snapshot.monthSpend, first.snapshot.todaySpend)
+        date.set(noon(3, 2))
+        _ = try await service.refresh()
+        let queries = await api.spendQueries
+        XCTAssertEqual(queries, ["2026-02-01/2026-02-27", "2026-03-01/2026-03-01"])
+    }
+
+    func testMonthFailureDoesNotBlockBalanceOrRetryEveryPoll() async throws {
+        let api = ServiceTestAPI()
+        await api.failSpend()
+        let service = try await makeService(api: api, store: TestSnapshotStore())
+        for _ in 0..<2 {
+            let result = try await service.refresh()
+            XCTAssertEqual(result.snapshot.balance, Money(decimal: 10))
+            XCTAssertEqual(result.snapshot.todaySpend, Money(decimal: 1))
+            XCTAssertNil(result.snapshot.monthSpend)
+        }
+        let queries = await api.spendQueries
+        XCTAssertEqual(queries.count, 1)
+    }
+
     func testFirstRefreshEstablishesBaselineWithoutEvents() async throws {
         let store = TestSnapshotStore()
         let api = ServiceTestAPI(user: CurrentUserDTO(id: 42, email: nil, username: nil, balance: Money(decimal: 12)), usage: [.fixture(id: 1, cost: 0.50)])
@@ -119,11 +161,12 @@ final class BalanceServiceTests: XCTestCase {
         XCTAssertEqual(store.saveCount, 0)
     }
 
-    private func makeService(api: ServiceTestAPI, store: TestSnapshotStore) async throws -> BalanceService {
+    private func makeService(api: ServiceTestAPI, store: TestSnapshotStore,
+                             now: @escaping @Sendable () -> Date = { .fixtureNow }) async throws -> BalanceService {
         let credentials = InMemoryCredentialStore(StoredCredential(refreshToken: "refresh-token", userID: 42))
         let auth = AuthManager(api: api, credentials: credentials)
         try await auth.restoreSession()
-        return BalanceService(api: api, auth: auth, snapshotStore: store, now: { .fixtureNow })
+        return BalanceService(api: api, auth: auth, snapshotStore: store, now: now)
     }
 }
 
@@ -177,6 +220,15 @@ private actor ServiceTestAPI: APIClientProtocol {
         await recordFetch()
         if let dashboardError { throw dashboardError }
         return dashboard
+    }
+
+    private var spendFails = false
+    func failSpend() { spendFails = true }
+    private(set) var spendQueries: [String] = []
+    func fetchSpend(accessToken: String, from: String, through: String, timeZone: TimeZone) async throws -> Money {
+        spendQueries.append(from + "/" + through)
+        if spendFails { throw AppError.invalidResponse }
+        return Money(decimal: 12)
     }
 
     func fetchUsage(accessToken: String, pageSize: Int) async throws -> [UsageRecord] {

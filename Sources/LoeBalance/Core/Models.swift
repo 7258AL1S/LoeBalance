@@ -8,6 +8,7 @@ enum BalanceAnimationEvent: Equatable, Sendable {
 struct BalanceSnapshot: Codable, Equatable, Sendable {
     let balance: Money
     let todaySpend: Money?
+    var monthSpend: Money? = nil
     let todayRequests: Int?
     let updatedAt: Date
 }

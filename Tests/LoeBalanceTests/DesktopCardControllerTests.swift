@@ -35,6 +35,7 @@ final class DesktopCardControllerTests: XCTestCase {
         let snapshot = BalanceSnapshot(
             balance: Money(decimal: 19.08),
             todaySpend: Money(decimal: 2.34),
+            monthSpend: Money(decimal: 12.34),
             todayRequests: 17,
             updatedAt: .fixtureNow
         )
@@ -51,6 +52,11 @@ final class DesktopCardControllerTests: XCTestCase {
         XCTAssertEqual(balance, "$19.08")
         XCTAssertEqual(spend, "$2.34")
         XCTAssertEqual(requests, "17")
+        let card = controller.cardView
+        XCTAssertEqual(card.monthSpendLabel.stringValue, "$12.34")
+        XCTAssertEqual(card.monthSpendLabel.frame.midY,
+                       (card.todaySpendLabel.frame.midY + card.todayRequestsLabel.frame.midY) / 2, accuracy: 0.5)
+        XCTAssertTrue(card.bounds.contains(card.lastUpdateLabel.frame))
         XCTAssertTrue(update.contains("Updated"))
         XCTAssertEqual(connection, "Offline")
         XCTAssertEqual(controller.panel.frame, frameBeforePresentation)

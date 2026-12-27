@@ -246,3 +246,9 @@ final class InMemoryCredentialStore: CredentialStoreProtocol, @unchecked Sendabl
         stored.set(nil)
     }
 }
+
+extension APIClientProtocol {
+    func fetchSpend(accessToken: String, from: String, through: String, timeZone: TimeZone) async throws -> Money {
+        throw AppError.invalidResponse
+    }
+}

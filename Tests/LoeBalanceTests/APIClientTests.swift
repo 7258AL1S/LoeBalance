@@ -123,6 +123,18 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(stats.todayActualCost, money("0.30"))
     }
 
+    func testRangeUsesActualSpendAndLocalDates() async throws {
+        URLProtocolStub.install { request in
+            XCTAssertEqual(request.url?.path, "/api/v1/usage/stats")
+            XCTAssertEqual(request.url?.query?.removingPercentEncoding,
+                           "start_date=2026-12-01&end_date=2026-12-26&timezone=Asia/Shanghai")
+            return Self.response(for: request, json: #"{"code":0,"data":{"total_cost":99,"total_actual_cost":"12.34"}}"#)
+        }
+        let spend = try await makeClient().fetchSpend(accessToken: "token", from: "2026-12-01",
+            through: "2026-12-26", timeZone: TimeZone(identifier: "Asia/Shanghai")!)
+        XCTAssertEqual(spend, money("12.34"))
+    }
+
     func testFetchUsageSendsPaginationAndDecodesFlexibleDates() async throws {
         let capturedRequest = LockedBox<URLRequest?>(nil)
         URLProtocolStub.install { request in

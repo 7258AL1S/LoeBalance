@@ -7,6 +7,7 @@ final class DesktopCardView: NSView {
     let titleLabel = NSTextField(labelWithString: "Sub2API 余额")
     let balanceLabel = NSTextField(labelWithString: "--")
     let todaySpendLabel = NSTextField(labelWithString: "--")
+    let monthSpendLabel = NSTextField(labelWithString: "--")
     let todayRequestsLabel = NSTextField(labelWithString: "--")
     let connectionIndicator = NSView()
     let lastUpdateLabel = NSTextField(labelWithString: "Updated --")
@@ -14,6 +15,7 @@ final class DesktopCardView: NSView {
 
     private let visualEffectView = NSVisualEffectView()
     private let todaySpendTitleLabel = NSTextField(labelWithString: "Today's spend")
+    private let monthSpendTitleLabel = NSTextField(labelWithString: "This month's spend")
     private let todayRequestsTitleLabel = NSTextField(labelWithString: "Today's requests")
     private let connectionStatusLabel = NSTextField(labelWithString: "Online")
 
@@ -30,6 +32,7 @@ final class DesktopCardView: NSView {
     func present(snapshot: BalanceSnapshot, connection: ConnectionState) {
         balanceLabel.stringValue = snapshot.balance.currencyText
         todaySpendLabel.stringValue = snapshot.todaySpend?.currencyText ?? "--"
+        monthSpendLabel.stringValue = snapshot.monthSpend?.currencyText ?? "--"
         todayRequestsLabel.stringValue = snapshot.todayRequests.map(String.init) ?? "--"
         lastUpdateLabel.stringValue = Self.updateFormatter.string(from: snapshot.updatedAt)
         applyConnection(connection)
@@ -56,8 +59,10 @@ final class DesktopCardView: NSView {
         configureTitleLabel()
         configureNumericLabel(balanceLabel, fontSize: 30, weight: .semibold)
         configureNumericLabel(todaySpendLabel)
+        configureNumericLabel(monthSpendLabel)
         configureNumericLabel(todayRequestsLabel)
         configureSecondaryLabel(todaySpendTitleLabel)
+        configureSecondaryLabel(monthSpendTitleLabel)
         configureSecondaryLabel(todayRequestsTitleLabel)
         configureSecondaryLabel(lastUpdateLabel)
         configureSecondaryLabel(connectionStatusLabel)
@@ -74,7 +79,9 @@ final class DesktopCardView: NSView {
         visualEffectView.addSubview(damageStreamView)
         visualEffectView.addSubview(todaySpendTitleLabel)
         visualEffectView.addSubview(todaySpendLabel)
+        visualEffectView.addSubview(monthSpendTitleLabel)
         visualEffectView.addSubview(todayRequestsTitleLabel)
+        visualEffectView.addSubview(monthSpendLabel)
         visualEffectView.addSubview(todayRequestsLabel)
         visualEffectView.addSubview(connectionIndicator)
         visualEffectView.addSubview(connectionStatusLabel)
@@ -104,7 +111,7 @@ final class DesktopCardView: NSView {
             damageStreamView.heightAnchor.constraint(equalToConstant: DamageStreamView.fixedSize.height),
 
             todaySpendTitleLabel.leadingAnchor.constraint(equalTo: visualEffectView.leadingAnchor, constant: 18),
-            todaySpendTitleLabel.topAnchor.constraint(equalTo: balanceLabel.bottomAnchor, constant: 13),
+            todaySpendTitleLabel.topAnchor.constraint(equalTo: balanceLabel.bottomAnchor, constant: 10),
             todaySpendTitleLabel.widthAnchor.constraint(equalToConstant: 130),
             todaySpendTitleLabel.heightAnchor.constraint(equalToConstant: 18),
             todaySpendLabel.trailingAnchor.constraint(equalTo: visualEffectView.trailingAnchor, constant: -18),
@@ -112,8 +119,17 @@ final class DesktopCardView: NSView {
             todaySpendLabel.widthAnchor.constraint(equalToConstant: 100),
             todaySpendLabel.heightAnchor.constraint(equalToConstant: 18),
 
+            monthSpendTitleLabel.leadingAnchor.constraint(equalTo: todaySpendTitleLabel.leadingAnchor),
+            monthSpendTitleLabel.topAnchor.constraint(equalTo: todaySpendTitleLabel.bottomAnchor, constant: 5),
+            monthSpendTitleLabel.widthAnchor.constraint(equalTo: todaySpendTitleLabel.widthAnchor),
+            monthSpendTitleLabel.heightAnchor.constraint(equalTo: todaySpendTitleLabel.heightAnchor),
+            monthSpendLabel.trailingAnchor.constraint(equalTo: todaySpendLabel.trailingAnchor),
+            monthSpendLabel.centerYAnchor.constraint(equalTo: monthSpendTitleLabel.centerYAnchor),
+            monthSpendLabel.widthAnchor.constraint(equalTo: todaySpendLabel.widthAnchor),
+            monthSpendLabel.heightAnchor.constraint(equalTo: todaySpendLabel.heightAnchor),
+
             todayRequestsTitleLabel.leadingAnchor.constraint(equalTo: todaySpendTitleLabel.leadingAnchor),
-            todayRequestsTitleLabel.topAnchor.constraint(equalTo: todaySpendTitleLabel.bottomAnchor, constant: 5),
+            todayRequestsTitleLabel.topAnchor.constraint(equalTo: monthSpendTitleLabel.bottomAnchor, constant: 5),
             todayRequestsTitleLabel.widthAnchor.constraint(equalTo: todaySpendTitleLabel.widthAnchor),
             todayRequestsTitleLabel.heightAnchor.constraint(equalTo: todaySpendTitleLabel.heightAnchor),
             todayRequestsLabel.trailingAnchor.constraint(equalTo: todaySpendLabel.trailingAnchor),
@@ -122,7 +138,7 @@ final class DesktopCardView: NSView {
             todayRequestsLabel.heightAnchor.constraint(equalTo: todaySpendLabel.heightAnchor),
 
             connectionIndicator.leadingAnchor.constraint(equalTo: visualEffectView.leadingAnchor, constant: 18),
-            connectionIndicator.topAnchor.constraint(equalTo: todayRequestsTitleLabel.bottomAnchor, constant: 16),
+            connectionIndicator.topAnchor.constraint(equalTo: todayRequestsTitleLabel.bottomAnchor, constant: 11),
             connectionIndicator.widthAnchor.constraint(equalToConstant: 10),
             connectionIndicator.heightAnchor.constraint(equalToConstant: 10),
             connectionStatusLabel.leadingAnchor.constraint(equalTo: connectionIndicator.trailingAnchor, constant: 6),

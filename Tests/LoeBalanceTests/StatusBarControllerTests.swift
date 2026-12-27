@@ -68,7 +68,7 @@ final class StatusBarControllerTests: XCTestCase {
         let recorder = CommandRecorder()
         let controller = makeController(commands: recorder.commands)
 
-        for identifier in ["refresh-now", "toggle-desktop-card", "settings", "logout", "quit"] {
+        for identifier in ["refresh-now", "recharge", "toggle-desktop-card", "settings", "logout", "quit"] {
             let item = try! XCTUnwrap(
                 controller.menu.items.first { $0.identifier?.rawValue == identifier }
             )
@@ -76,6 +76,7 @@ final class StatusBarControllerTests: XCTestCase {
             XCTAssertTrue(NSApp.sendAction(action, to: item.target, from: item))
         }
 
+        XCTAssertEqual(recorder.openedURL?.absoluteString, "https://api.loe.cx/purchase")
         XCTAssertEqual(recorder.refreshCount, 1)
         XCTAssertEqual(recorder.toggleCount, 1)
         XCTAssertEqual(recorder.settingsCount, 1)
@@ -130,12 +131,12 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(titles[1].hasPrefix("Online · Updated "))
         XCTAssertEqual(
             Array(titles.dropFirst(2)),
-            ["|", "Refresh Now", "Show Desktop Card", "Settings", "|", "Log Out", "Quit LoeBalance"]
+            ["|", "Refresh Now", "充值", "Show Desktop Card", "Settings", "|", "Log Out", "Quit LoeBalance"]
         )
         XCTAssertEqual(
             identifiers,
             [
-                "balance-summary", "connection-summary", "|", "refresh-now",
+                "balance-summary", "connection-summary", "|", "refresh-now", "recharge",
                 "toggle-desktop-card", "settings", "|", "logout", "quit"
             ]
         )
@@ -161,7 +162,9 @@ private final class CommandRecorder {
     var logoutCount = 0
     var quitCount = 0
 
+    var openedURL: URL?
     lazy var commands = StatusBarCommands(
+        openURL: { self.openedURL = $0 },
         refreshNow: { self.refreshCount += 1 },
         toggleDesktopCard: { self.toggleCount += 1 },
         openSettings: { self.settingsCount += 1 },

@@ -1,6 +1,7 @@
 import AppKit
 
 struct StatusBarCommands {
+    let openURL: @MainActor (URL) -> Void
     let refreshNow: @MainActor () -> Void
     let toggleDesktopCard: @MainActor () -> Void
     let openSettings: @MainActor () -> Void
@@ -85,6 +86,10 @@ final class StatusBarController: NSObject, StatusBarPresenting {
         desktopCardItem.title = visible ? "Hide Desktop Card" : "Show Desktop Card"
     }
 
+    @objc private func recharge(_ sender: Any?) {
+        commands.openURL(URL(string: "https://api.loe.cx/purchase")!)
+    }
+
     @objc func refreshNow(_ sender: Any?) {
         commands.refreshNow()
     }
@@ -114,13 +119,15 @@ final class StatusBarController: NSObject, StatusBarPresenting {
         }
         balanceSummaryItem.identifier = NSUserInterfaceItemIdentifier("balance-summary")
         connectionSummaryItem.identifier = NSUserInterfaceItemIdentifier("connection-summary")
+        let rechargeItem = NSMenuItem(title: "充值", action: #selector(recharge(_:)), keyEquivalent: "")
+        rechargeItem.identifier = NSUserInterfaceItemIdentifier("recharge")
         refreshItem.identifier = NSUserInterfaceItemIdentifier("refresh-now")
         desktopCardItem.identifier = NSUserInterfaceItemIdentifier("toggle-desktop-card")
         settingsItem.identifier = NSUserInterfaceItemIdentifier("settings")
         logoutItem.identifier = NSUserInterfaceItemIdentifier("logout")
         quitItem.identifier = NSUserInterfaceItemIdentifier("quit")
 
-        for item in [refreshItem, desktopCardItem, settingsItem, logoutItem, quitItem] {
+        for item in [refreshItem, rechargeItem, desktopCardItem, settingsItem, logoutItem, quitItem] {
             item.target = self
         }
         menu.autoenablesItems = false
@@ -128,6 +135,7 @@ final class StatusBarController: NSObject, StatusBarPresenting {
         menu.addItem(connectionSummaryItem)
         menu.addItem(.separator())
         menu.addItem(refreshItem)
+        menu.addItem(rechargeItem)
         menu.addItem(desktopCardItem)
         menu.addItem(settingsItem)
         menu.addItem(.separator())

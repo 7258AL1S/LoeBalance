@@ -34,7 +34,19 @@ struct APIClient: APIClientProtocol, Sendable {
     }
 
     func fetchDashboardStats(accessToken: String) async throws -> DashboardStatsDTO {
-        try await request(path: "/usage/dashboard/stats", accessToken: accessToken)
+        try await request(url: Self.baseURL.appendingPathComponent("usage/dashboard/stats")
+            .appending(queryItems: [.init(name: "timezone", value: TimeZone.current.identifier)]),
+            accessToken: accessToken)
+    }
+
+    func fetchSpend(accessToken: String, from: String, through: String, timeZone: TimeZone) async throws -> Money {
+        let url = Self.baseURL.appendingPathComponent("usage/stats").appending(queryItems: [
+            .init(name: "start_date", value: from),
+            .init(name: "end_date", value: through),
+            .init(name: "timezone", value: timeZone.identifier)
+        ])
+        let stats: UsageStatsDTO = try await request(url: url, accessToken: accessToken)
+        return stats.totalActualCost
     }
 
     func fetchUsage(accessToken: String, pageSize: Int) async throws -> [UsageRecord] {

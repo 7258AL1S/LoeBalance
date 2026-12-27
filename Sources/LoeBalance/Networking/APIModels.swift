@@ -19,6 +19,10 @@ struct DashboardStatsDTO: Codable, Equatable, Sendable {
     let todayActualCost: Money
 }
 
+struct UsageStatsDTO: Decodable, Sendable {
+    let totalActualCost: Money
+}
+
 struct UsagePageDTO: Codable, Equatable, Sendable {
     let items: [UsageRecord]
 }
@@ -28,6 +32,7 @@ protocol APIClientProtocol: Sendable {
     func refresh(refreshToken: String) async throws -> AuthSession
     func fetchCurrentUser(accessToken: String) async throws -> CurrentUserDTO
     func fetchDashboardStats(accessToken: String) async throws -> DashboardStatsDTO
+    func fetchSpend(accessToken: String, from: String, through: String, timeZone: TimeZone) async throws -> Money
     func fetchUsage(accessToken: String, pageSize: Int) async throws -> [UsageRecord]
 }
 

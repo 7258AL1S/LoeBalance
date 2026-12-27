@@ -178,6 +178,7 @@ final class AppCoordinator {
         }
         let desktopCard = DesktopCardController(preferencesStore: preferencesStore)
         let statusBar = StatusBarController(commands: StatusBarCommands(
+            openURL: { NSWorkspace.shared.open($0) },
             refreshNow: { bridge.refreshNow() },
             toggleDesktopCard: { bridge.toggleDesktopCard() },
             openSettings: { bridge.openSettings() },
